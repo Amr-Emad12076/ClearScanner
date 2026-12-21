@@ -6,9 +6,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import com.clearscanner.app.data.local.ClearScannerDatabase
 import com.clearscanner.app.data.repository.DocumentRepositoryImpl
+import com.clearscanner.app.data.scanner.OpenCvDocumentProcessor
+import com.clearscanner.app.data.scanner.ScanSessionStore
 import com.clearscanner.app.data.storage.AndroidScanFileStorage
 import com.clearscanner.app.domain.repository.DocumentRepository
 import com.clearscanner.app.ui.home.HomeViewModel
+import com.clearscanner.app.ui.scan.ScanSessionViewModel
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -25,6 +28,14 @@ class AppContainer(context: Context) {
         AndroidScanFileStorage(appContext)
     }
 
+    val openCvProcessor: OpenCvDocumentProcessor by lazy {
+        OpenCvDocumentProcessor()
+    }
+
+    val sessionStore: ScanSessionStore by lazy {
+        ScanSessionStore(appContext)
+    }
+
     val documentRepository: DocumentRepository by lazy {
         DocumentRepositoryImpl(
             dao = database.scannedDocumentDao(),
@@ -38,6 +49,23 @@ class AppContainer(context: Context) {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
                     return HomeViewModel(documentRepository) as T
+                }
+                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+            }
+        }
+    }
+
+    val scanSessionViewModelFactory: ViewModelProvider.Factory by lazy {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                if (modelClass.isAssignableFrom(ScanSessionViewModel::class.java)) {
+                    return ScanSessionViewModel(
+                        appContext = appContext,
+                        repository = documentRepository,
+                        imageProcessor = openCvProcessor,
+                        sessionStore = sessionStore,
+                    ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }

@@ -1,12 +1,7 @@
 package com.clearscanner.app.ui.home
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +24,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -44,8 +44,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -66,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -79,9 +81,7 @@ import com.clearscanner.app.R
 import com.clearscanner.app.domain.model.ScannedDocument
 import com.clearscanner.app.domain.util.DocumentFormatters
 import com.clearscanner.app.domain.util.FileSizeUnits
-import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.clearscanner.app.ui.theme.LocalClearScannerAccents
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -90,6 +90,13 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    onOpenCamera: () -> Unit,
+    onImportGallery: () -> Unit,
+    onOpenDocument: (ScannedDocument) -> Unit,
+    onExportDownloads: (ScannedDocument) -> Unit,
+    isBusyImporting: Boolean = false,
+    externalSnackbarMessage: String? = null,
+    onExternalSnackbarShown: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -97,14 +104,12 @@ fun HomeScreen(
     val layoutDirection = LocalLayoutDirection.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val accents = LocalClearScannerAccents.current
 
-    val titlePrefix = stringResource(R.string.default_document_title_prefix)
     val shareChooserTitle = stringResource(R.string.share_pdf_chooser_title)
     val noPdfViewerMsg = stringResource(R.string.snackbar_no_pdf_viewer)
     val fileMissingMsg = stringResource(R.string.snackbar_file_missing)
-    val saveFailedMsg = stringResource(R.string.snackbar_save_failed)
     val deleteFailedMsg = stringResource(R.string.snackbar_delete_failed)
-    val scannerUnavailableMsg = stringResource(R.string.snackbar_scanner_unavailable)
     val documentDeletedMsg = stringResource(R.string.snackbar_document_deleted)
 
     val fileSizeUnits = FileSizeUnits(
@@ -118,78 +123,20 @@ fun HomeScreen(
         ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
     }
 
-    var isLaunchingScanner by remember { mutableStateOf(false) }
-
-    val scanner = remember {
-        val options = GmsDocumentScannerOptions.Builder()
-            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-            .setResultFormats(
-                GmsDocumentScannerOptions.RESULT_FORMAT_PDF,
-                GmsDocumentScannerOptions.RESULT_FORMAT_JPEG,
-            )
-            .setGalleryImportAllowed(true)
-            .setPageLimit(50)
-            .build()
-        GmsDocumentScanning.getClient(options)
-    }
-
-    val scannerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult(),
-    ) { activityResult ->
-        isLaunchingScanner = false
-        if (activityResult.resultCode != Activity.RESULT_OK) {
-            return@rememberLauncherForActivityResult
-        }
-
-        val result = GmsDocumentScanningResult.fromActivityResultIntent(activityResult.data)
-        val pdf = result?.pdf
-        val pdfUri = pdf?.uri
-        if (pdfUri == null) {
-            viewModel.onScanSaveFailed()
-            return@rememberLauncherForActivityResult
-        }
-
-        val firstPageThumbUri = result.pages?.firstOrNull()?.imageUri?.toString()
-        val pageCount = pdf.pageCount.takeIf { it > 0 } ?: result.pages?.size ?: 1
-        viewModel.onScanCompleted(
-            pdfUri = pdfUri.toString(),
-            firstPageThumbnailUri = firstPageThumbUri,
-            pageCount = pageCount,
-            titlePrefix = titlePrefix,
-        )
-    }
-
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             val message = when (event) {
-                HomeUiEvent.SaveFailed -> saveFailedMsg
                 HomeUiEvent.DeleteFailed -> deleteFailedMsg
                 HomeUiEvent.DocumentDeleted -> documentDeletedMsg
-                HomeUiEvent.ScannerUnavailable -> scannerUnavailableMsg
             }
             snackbarHostState.showSnackbar(message)
         }
     }
 
-    val launchScanner: () -> Unit = {
-        val activity = context.findActivity()
-        if (activity == null) {
-            viewModel.onScannerLaunchFailed()
-        } else if (!isLaunchingScanner && !uiState.isSavingScan) {
-            isLaunchingScanner = true
-            scanner.getStartScanIntent(activity)
-                .addOnSuccessListener { intentSender ->
-                    try {
-                        scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                    } catch (_: Exception) {
-                        isLaunchingScanner = false
-                        viewModel.onScannerLaunchFailed()
-                    }
-                }
-                .addOnFailureListener {
-                    isLaunchingScanner = false
-                    viewModel.onScannerLaunchFailed()
-                }
+    LaunchedEffect(externalSnackbarMessage) {
+        if (externalSnackbarMessage != null) {
+            snackbarHostState.showSnackbar(externalSnackbarMessage)
+            onExternalSnackbarShown()
         }
     }
 
@@ -200,12 +147,34 @@ fun HomeScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_clearscanner_mark),
+                            contentDescription = null,
+                            modifier = Modifier.size(30.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = onImportGallery,
+                        enabled = !isBusyImporting,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoLibrary,
+                            contentDescription = stringResource(R.string.action_import_gallery),
+                            tint = accents.textAccent,
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -218,28 +187,16 @@ fun HomeScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = launchScanner,
+                onClick = onOpenCamera,
                 icon = {
-                    if (isLaunchingScanner || uiState.isSavingScan) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.DocumentScanner,
-                            contentDescription = null,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.DocumentScanner,
+                        contentDescription = null,
+                    )
                 },
                 text = {
                     Text(
-                        text = if (uiState.isSavingScan) {
-                            stringResource(R.string.saving_scan_progress)
-                        } else {
-                            stringResource(R.string.action_scan_document)
-                        },
+                        text = stringResource(R.string.action_scan_document),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 },
@@ -249,7 +206,7 @@ fun HomeScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
@@ -258,85 +215,159 @@ fun HomeScreen(
                     end = innerPadding.calculateEndPadding(layoutDirection),
                 ),
         ) {
-            if (uiState.isSavingScan) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Local search bar matching BRAND_MOCKUP.jpg
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = viewModel::onSearchQueryChanged,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.search_placeholder),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    trailingIcon = {
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = stringResource(R.string.action_clear_search),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                    ),
                 )
-            }
 
-            when {
-                uiState.isLoading -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = innerPadding.calculateBottomPadding()),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                when {
+                    uiState.isLoading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = innerPadding.calculateBottomPadding()),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        }
                     }
-                }
 
-                uiState.documents.isEmpty() -> {
-                    EmptyDocumentsState(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = innerPadding.calculateBottomPadding() + 72.dp),
-                    )
-                }
+                    uiState.totalDocumentCount == 0 -> {
+                        EmptyStateView(
+                            title = stringResource(R.string.empty_state_title),
+                            subtitle = stringResource(R.string.empty_state_subtitle),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = innerPadding.calculateBottomPadding() + 72.dp),
+                        )
+                    }
 
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 12.dp,
-                            bottom = innerPadding.calculateBottomPadding() + 96.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(
-                            items = uiState.documents,
-                            key = { it.id },
-                        ) { document ->
-                            DocumentCard(
-                                document = document,
-                                fileSizeUnits = fileSizeUnits,
-                                displayLocale = displayLocale,
-                                onClick = {
-                                    when (DocumentIntentHelper.openPdf(context, document)) {
-                                        OpenPdfResult.Opened -> Unit
-                                        OpenPdfResult.NoViewerInstalled -> {
-                                            coroutineScope.launch {
-                                                snackbarHostState.showSnackbar(noPdfViewerMsg)
+                    uiState.documents.isEmpty() -> {
+                        EmptyStateView(
+                            title = stringResource(R.string.empty_search_title),
+                            subtitle = stringResource(R.string.empty_search_subtitle),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = innerPadding.calculateBottomPadding() + 72.dp),
+                        )
+                    }
+
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 6.dp,
+                                bottom = innerPadding.calculateBottomPadding() + 96.dp,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(
+                                items = uiState.documents,
+                                key = { it.id },
+                            ) { document ->
+                                DocumentCard(
+                                    document = document,
+                                    fileSizeUnits = fileSizeUnits,
+                                    displayLocale = displayLocale,
+                                    onClick = { onOpenDocument(document) },
+                                    onOpenExternal = {
+                                        when (DocumentIntentHelper.openPdf(context, document)) {
+                                            OpenPdfResult.Opened -> Unit
+                                            OpenPdfResult.NoViewerInstalled -> {
+                                                coroutineScope.launch {
+                                                    snackbarHostState.showSnackbar(noPdfViewerMsg)
+                                                }
+                                            }
+                                            OpenPdfResult.FileMissing -> {
+                                                coroutineScope.launch {
+                                                    snackbarHostState.showSnackbar(fileMissingMsg)
+                                                }
                                             }
                                         }
-                                        OpenPdfResult.FileMissing -> {
+                                    },
+                                    onExportDownloads = { onExportDownloads(document) },
+                                    onShare = {
+                                        val shared = DocumentIntentHelper.sharePdf(
+                                            context = context,
+                                            document = document,
+                                            chooserTitle = shareChooserTitle,
+                                        )
+                                        if (!shared) {
                                             coroutineScope.launch {
                                                 snackbarHostState.showSnackbar(fileMissingMsg)
                                             }
                                         }
-                                    }
-                                },
-                                onShare = {
-                                    val shared = DocumentIntentHelper.sharePdf(
-                                        context = context,
-                                        document = document,
-                                        chooserTitle = shareChooserTitle,
-                                    )
-                                    if (!shared) {
-                                        coroutineScope.launch {
-                                            snackbarHostState.showSnackbar(fileMissingMsg)
-                                        }
-                                    }
-                                },
-                                onDelete = {
-                                    viewModel.onRequestDelete(document)
-                                },
-                            )
+                                    },
+                                    onDelete = {
+                                        viewModel.onRequestDelete(document)
+                                    },
+                                )
+                            }
                         }
+                    }
+                }
+            }
+
+            if (isBusyImporting) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.72f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = stringResource(R.string.processing_page),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
                     }
                 }
             }
@@ -382,9 +413,12 @@ fun HomeScreen(
 }
 
 @Composable
-private fun EmptyDocumentsState(
+private fun EmptyStateView(
+    title: String,
+    subtitle: String,
     modifier: Modifier = Modifier,
 ) {
+    val accents = LocalClearScannerAccents.current
     Column(
         modifier = modifier.padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -406,19 +440,19 @@ private fun EmptyDocumentsState(
                 imageVector = Icons.Outlined.DocumentScanner,
                 contentDescription = null,
                 modifier = Modifier.size(40.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = accents.textAccent,
             )
         }
         Spacer(modifier = Modifier.height(20.dp))
         Text(
-            text = stringResource(R.string.empty_state_title),
+            text = title,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.empty_state_subtitle),
+            text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -432,11 +466,14 @@ private fun DocumentCard(
     fileSizeUnits: FileSizeUnits,
     displayLocale: Locale,
     onClick: () -> Unit,
+    onOpenExternal: () -> Unit,
+    onExportDownloads: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val accents = LocalClearScannerAccents.current
 
     val formattedSize = remember(document.fileSizeBytes, fileSizeUnits) {
         DocumentFormatters.formatFileSize(document.fileSizeBytes, fileSizeUnits)
@@ -488,7 +525,7 @@ private fun DocumentCard(
                 Text(
                     text = "$pagesText • $formattedSize",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = accents.textAccent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -516,6 +553,44 @@ private fun DocumentCard(
                     onDismissRequest = { menuExpanded = false },
                     containerColor = MaterialTheme.colorScheme.surface,
                 ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.action_save_downloads),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = null,
+                                tint = accents.textAccent,
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onExportDownloads()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.action_open_external),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.OpenInNew,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onOpenExternal()
+                        },
+                    )
                     DropdownMenuItem(
                         text = {
                             Text(
@@ -616,10 +691,4 @@ private fun ThumbnailFallbackIcon() {
             modifier = Modifier.size(26.dp),
         )
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

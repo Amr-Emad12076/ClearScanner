@@ -1,26 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ClearScanner</string>
-    <string name="action_scan_document">Scan Document</string>
+    <string name="action_scan_document">Scan</string>
     <string name="default_document_title_prefix">Document</string>
     <string name="empty_state_title">No documents yet</string>
-    <string name="empty_state_subtitle">Tap \"Scan Document\" to scan your first paper or import from gallery</string>
+    <string name="empty_state_subtitle">Tap \"Scan\" to capture a document or import from gallery</string>
+    <string name="search_placeholder">Search documents…</string>
+    <string name="action_clear_search">Clear search</string>
+    <string name="empty_search_title">No matching documents</string>
+    <string name="empty_search_subtitle">Try a different title keyword</string>
+    <string name="action_import_gallery">Import from gallery</string>
     <string name="action_more_options">More options</string>
     <string name="action_share_pdf">Share PDF</string>
+    <string name="action_save_downloads">Save to Downloads</string>
+    <string name="action_open_external">Open externally</string>
     <string name="action_delete">Delete</string>
     <string name="share_pdf_chooser_title">Share PDF</string>
+    <string name="snackbar_exported_downloads">Saved to Downloads/%1$s</string>
+    <string name="snackbar_export_failed">Could not export PDF</string>
+    <string name="viewer_load_failed">Could not render this PDF</string>
+    <string name="review_move_page_prev">Move page earlier</string>
+    <string name="review_move_page_next">Move page later</string>
     <string name="delete_dialog_title">Delete document?</string>
     <string name="delete_dialog_message">Are you sure you want to permanently delete \"%1$s\"?</string>
     <string name="delete_dialog_confirm">Delete</string>
     <string name="delete_dialog_cancel">Cancel</string>
-    <string name="saving_scan_progress">Saving document…</string>
     <string name="snackbar_document_deleted">Document deleted</string>
     <string name="snackbar_no_pdf_viewer">No PDF viewer app is installed on this device</string>
     <string name="snackbar_file_missing">Document file could not be found</string>
     <string name="snackbar_save_failed">Could not save the scanned document</string>
     <string name="snackbar_delete_failed">Could not delete the document</string>
-    <string name="snackbar_scanner_unavailable">Could not start the scanner. Make sure Google Play Services is available.</string>
     <string name="thumbnail_content_description">Document cover preview</string>
+
+    <!-- Camera & Permissions -->
+    <string name="camera_permission_title">Camera access needed</string>
+    <string name="camera_permission_rationale">ClearScanner uses your camera locally on your device to capture documents. No photos ever leave your phone.</string>
+    <string name="camera_permission_grant">Allow Camera</string>
+    <string name="camera_permission_settings">Open Settings</string>
+    <string name="camera_close">Close camera</string>
+    <string name="camera_flash_off">Flash off</string>
+    <string name="camera_flash_auto">Flash auto</string>
+    <string name="camera_flash_on">Flash on</string>
+    <string name="camera_auto_toggle">Auto</string>
+    <string name="camera_shutter">Capture page</string>
+    <string name="camera_gallery">Gallery</string>
+    <string name="camera_init_failed">Could not start the camera on this device</string>
+    <string name="camera_capture_failed">Could not capture photo</string>
+    <string name="processing_page">Processing…</string>
+    <string name="scanner_engine_unavailable">Image processing engine could not be initialized</string>
+    <string name="import_failed">Could not import the selected image</string>
+    <string name="zoom_level">%1$.1fx</string>
+
+    <!-- Review & Adjust Corners -->
+    <string name="review_back">Back</string>
+    <string name="review_edit_title">Edit title</string>
+    <string name="review_title_dialog_heading">Document title</string>
+    <string name="review_title_save">Save</string>
+    <string name="review_page_indicator">%1$d / %2$d</string>
+    <string name="review_add_page">Add page</string>
+    <string name="review_delete_page">Delete page</string>
+    <string name="review_save_pdf">Save PDF</string>
+    <string name="review_creating_pdf">Creating PDF…</string>
+    <string name="review_rotate">Rotate</string>
+    <string name="review_adjust_corners">Adjust Corners</string>
+    <string name="review_apply_all">Apply to all</string>
+    <string name="review_discard_title">Discard scan?</string>
+    <string name="review_discard_message">Unsaved pages in this session will be discarded.</string>
+    <string name="review_discard_confirm">Discard</string>
+    <string name="filter_original">Original</string>
+    <string name="filter_magic_color">Magic Color</string>
+    <string name="filter_sharp_bw">Sharp B&amp;W</string>
+    <string name="filter_grayscale">Grayscale</string>
+    <string name="adjust_corners_title">Adjust Corners</string>
+    <string name="adjust_corners_hint">Drag the corners to match the document edges</string>
+    <string name="adjust_corners_reset">Reset</string>
+    <string name="adjust_corners_done">Done</string>
 
     <string name="unit_bytes">B</string>
     <string name="unit_kb">KB</string>
@@ -29,6 +83,11 @@
 
     <plurals name="page_count">
         <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+
+    <plurals name="camera_pages_pill">
+        <item quantity="one">Page %d</item>
         <item quantity="other">%d pages</item>
     </plurals>
 </resources>

@@ -27,24 +27,25 @@ class DocumentRepositoryImpl(
     override fun observeDocuments(): Flow<List<ScannedDocument>> =
         dao.observeAll().map { entities -> entities.map { it.toDomain() } }
 
-    override suspend fun saveScannedDocument(
-        pdfSourceUri: String,
-        thumbnailSourceUri: String?,
-        pageCount: Int,
+    override suspend fun saveProcessedDocument(
+        renderedPagePaths: List<String>,
+        customTitle: String?,
         titlePrefix: String,
     ): ScannedDocument = withContext(ioDispatcher) {
+        require(renderedPagePaths.isNotEmpty()) { "At least one page is required" }
+
         val id = idGenerator()
         val createdAt = clock()
         val timeZone = timeZoneProvider()
-        val title = DocumentFormatters.generateDocumentTitle(titlePrefix, createdAt, timeZone)
+        val title = customTitle?.trim()?.takeIf { it.isNotEmpty() }
+            ?: DocumentFormatters.generateDocumentTitle(titlePrefix, createdAt, timeZone)
         val pdfFileName = DocumentFormatters.generateSafePdfFileName(createdAt, timeZone)
 
         try {
-            val persisted = storage.persistScan(
+            val persisted = storage.persistGeneratedPdf(
                 documentId = id,
-                pdfSourceUri = pdfSourceUri,
-                thumbnailSourceUri = thumbnailSourceUri,
                 pdfFileName = pdfFileName,
+                pageImagePaths = renderedPagePaths,
             )
 
             val document = ScannedDocument(
@@ -52,7 +53,7 @@ class DocumentRepositoryImpl(
                 title = title,
                 pdfPath = persisted.pdfPath,
                 thumbnailPath = persisted.thumbnailPath,
-                pageCount = pageCount.coerceAtLeast(1),
+                pageCount = renderedPagePaths.size,
                 fileSizeBytes = persisted.fileSizeBytes,
                 createdAt = createdAt,
             )

@@ -1,12 +1,13 @@
 package com.clearscanner.app.data.storage
 
 import android.content.Context
-import android.net.Uri
+import com.clearscanner.app.data.pdf.JpegPdfWriter
+import com.clearscanner.app.data.pdf.PdfJpegPage
+import com.clearscanner.app.data.scanner.BitmapLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 
 data class PersistedScanFiles(
     val pdfPath: String,
@@ -15,11 +16,10 @@ data class PersistedScanFiles(
 )
 
 interface ScanFileStorage {
-    suspend fun persistScan(
+    suspend fun persistGeneratedPdf(
         documentId: String,
-        pdfSourceUri: String,
-        thumbnailSourceUri: String?,
         pdfFileName: String,
+        pageImagePaths: List<String>,
     ): PersistedScanFiles
 
     suspend fun deleteScanDirectory(documentId: String)
@@ -32,32 +32,69 @@ class AndroidScanFileStorage(
     private val scansRoot: File
         get() = File(context.filesDir, SCANS_DIR_NAME)
 
-    override suspend fun persistScan(
+    override suspend fun persistGeneratedPdf(
         documentId: String,
-        pdfSourceUri: String,
-        thumbnailSourceUri: String?,
         pdfFileName: String,
+        pageImagePaths: List<String>,
     ): PersistedScanFiles = withContext(Dispatchers.IO) {
+        require(pageImagePaths.isNotEmpty()) { "At least one rendered page is required" }
+
         val documentDir = File(scansRoot, documentId)
         if (!documentDir.exists() && !documentDir.mkdirs()) {
             throw IOException("Failed to create scan directory: ${documentDir.absolutePath}")
         }
 
+        val pdfPages = pageImagePaths.map { path ->
+            val file = File(path)
+            if (!file.exists() || file.length() <= 0L) {
+                throw IOException("Rendered page missing or empty: $path")
+            }
+            val (widthPx, heightPx) = BitmapLoader.readImageDimensions(file)
+            if (widthPx <= 0 || heightPx <= 0) {
+                throw IOException("Invalid image dimensions for page: $path")
+            }
+            PdfJpegPage(
+                jpegBytes = file.readBytes(),
+                widthPx = widthPx,
+                heightPx = heightPx,
+            )
+        }
+
         val pdfFile = File(documentDir, pdfFileName)
-        copyUriToFileAtomically(Uri.parse(pdfSourceUri), pdfFile)
+        val tempPdf = File(documentDir, "$pdfFileName.tmp")
+        try {
+            tempPdf.outputStream().buffered().use { out ->
+                JpegPdfWriter.writePdf(pdfPages, out)
+            }
+            if (pdfFile.exists()) {
+                pdfFile.delete()
+            }
+            if (!tempPdf.renameTo(pdfFile)) {
+                tempPdf.copyTo(pdfFile, overwrite = true)
+                tempPdf.delete()
+            }
+        } catch (e: Throwable) {
+            if (tempPdf.exists()) tempPdf.delete()
+            throw e
+        }
+
         val pdfSize = pdfFile.length()
         if (pdfSize <= 0L) {
             pdfFile.delete()
-            throw IOException("Persisted PDF file is empty: ${pdfFile.absolutePath}")
+            throw IOException("Generated PDF file is empty: ${pdfFile.absolutePath}")
         }
 
-        val thumbnailPath = thumbnailSourceUri?.let { thumbUri ->
-            runCatching {
-                val thumbFile = File(documentDir, THUMBNAIL_FILE_NAME)
-                copyUriToFileAtomically(Uri.parse(thumbUri), thumbFile)
+        val thumbnailPath = runCatching {
+            val firstPage = File(pageImagePaths.first())
+            val thumbFile = File(documentDir, THUMBNAIL_FILE_NAME)
+            val thumbBitmap = BitmapLoader.decodeUprightBitmap(firstPage, maxLongEdge = 480)
+            try {
+                BitmapLoader.writeBitmapAtomically(thumbBitmap, thumbFile, jpegQuality = 80)
                 if (thumbFile.length() > 0L) thumbFile.absolutePath else null
-            }.getOrNull()
-        }
+            } finally {
+                thumbBitmap.recycle()
+            }
+        }.getOrNull()
 
         PersistedScanFiles(
             pdfPath = pdfFile.absolutePath,
@@ -73,36 +110,8 @@ class AndroidScanFileStorage(
         }
     }
 
-    private fun copyUriToFileAtomically(sourceUri: Uri, targetFile: File) {
-        val tempFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
-        try {
-            val inputStream: InputStream = context.contentResolver.openInputStream(sourceUri)
-                ?: throw IOException("Unable to open input stream for URI: $sourceUri")
-            inputStream.use { input ->
-                tempFile.outputStream().use { output ->
-                    input.copyTo(output, bufferSize = COPY_BUFFER_SIZE)
-                    output.flush()
-                }
-            }
-
-            if (targetFile.exists()) {
-                targetFile.delete()
-            }
-            if (!tempFile.renameTo(targetFile)) {
-                tempFile.copyTo(targetFile, overwrite = true)
-                tempFile.delete()
-            }
-        } catch (e: Throwable) {
-            if (tempFile.exists()) {
-                tempFile.delete()
-            }
-            throw e
-        }
-    }
-
     private companion object {
         const val SCANS_DIR_NAME = "scans"
         const val THUMBNAIL_FILE_NAME = "thumbnail.jpg"
-        const val COPY_BUFFER_SIZE = 16 * 1024
     }
 }

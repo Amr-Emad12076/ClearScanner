@@ -6,10 +6,9 @@ import kotlinx.coroutines.flow.Flow
 interface DocumentRepository {
     fun observeDocuments(): Flow<List<ScannedDocument>>
 
-    suspend fun saveScannedDocument(
-        pdfSourceUri: String,
-        thumbnailSourceUri: String?,
-        pageCount: Int,
+    suspend fun saveProcessedDocument(
+        renderedPagePaths: List<String>,
+        customTitle: String?,
         titlePrefix: String,
     ): ScannedDocument
 

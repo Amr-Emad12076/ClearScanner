@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -37,8 +36,13 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun uiState_transitionsFromLoadingToDocumentsList() = runTest(testDispatcher) {
-        val fakeRepo = FakeDocumentRepository()
+    fun uiState_transitionsFromLoadingToDocumentsListAndFiltersBySearchQuery() = runTest(testDispatcher) {
+        val fakeRepo = FakeDocumentRepository(
+            initialDocs = listOf(
+                ScannedDocument("1", "فاتورة شركة النور", "/a.pdf", null, 2, 1024L, 200L),
+                ScannedDocument("2", "عقد إيجار 2026", "/b.pdf", null, 1, 512L, 100L),
+            ),
+        )
         val viewModel = HomeViewModel(fakeRepo)
 
         assertTrue(viewModel.uiState.value.isLoading)
@@ -47,62 +51,30 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isLoading)
-        assertTrue(viewModel.uiState.value.documents.isEmpty())
+        assertEquals(2, viewModel.uiState.value.totalDocumentCount)
+        assertEquals(2, viewModel.uiState.value.documents.size)
 
-        viewModel.onScanCompleted(
-            pdfUri = "content://mlkit/doc.pdf",
-            firstPageThumbnailUri = "content://mlkit/page1.jpg",
-            pageCount = 2,
-            titlePrefix = "مستند",
-        )
+        viewModel.onSearchQueryChanged("فاتورة")
         advanceUntilIdle()
-
         assertEquals(1, viewModel.uiState.value.documents.size)
-        assertFalse(viewModel.uiState.value.isSavingScan)
+        assertEquals("1", viewModel.uiState.value.documents.single().id)
+        assertEquals(2, viewModel.uiState.value.totalDocumentCount)
+
+        viewModel.onSearchQueryChanged("غير موجود")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.documents.isEmpty())
+        assertEquals(2, viewModel.uiState.value.totalDocumentCount)
+
+        viewModel.onSearchQueryChanged("")
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.documents.size)
         collectJob.cancel()
     }
 
     @Test
-    fun onScanCompleted_emitsSaveFailedWhenRepositoryThrows() = runTest(testDispatcher) {
-        val fakeRepo = FakeDocumentRepository(failSave = true)
-        val viewModel = HomeViewModel(fakeRepo)
-
-        val events = mutableListOf<HomeUiEvent>()
-        val eventJob = launch { viewModel.events.collect { events.add(it) } }
-        val stateJob = launch { viewModel.uiState.collect {} }
-        advanceUntilIdle()
-
-        viewModel.onScanCompleted(
-            pdfUri = "content://mlkit/doc.pdf",
-            firstPageThumbnailUri = null,
-            pageCount = 1,
-            titlePrefix = "مستند",
-        )
-        advanceUntilIdle()
-
-        assertEquals(listOf(HomeUiEvent.SaveFailed), events)
-        assertFalse(viewModel.uiState.value.isSavingScan)
-        eventJob.cancel()
-        stateJob.cancel()
-    }
-
-    @Test
-    fun onScannerLaunchFailed_emitsScannerUnavailable() = runTest(testDispatcher) {
-        val fakeRepo = FakeDocumentRepository()
-        val viewModel = HomeViewModel(fakeRepo)
-
-        val eventDeferred = launch {
-            assertEquals(HomeUiEvent.ScannerUnavailable, viewModel.events.first())
-        }
-        advanceUntilIdle()
-        viewModel.onScannerLaunchFailed()
-        advanceUntilIdle()
-        eventDeferred.join()
-    }
-
-    @Test
     fun deleteFlow_requestDismissAndConfirmDeletesDocument() = runTest(testDispatcher) {
-        val fakeRepo = FakeDocumentRepository()
+        val doc = ScannedDocument("id-1", "مستند 2026-12-20 20-45", "/tmp/doc.pdf", null, 1, 1024L, 1000L)
+        val fakeRepo = FakeDocumentRepository(initialDocs = listOf(doc))
         val viewModel = HomeViewModel(fakeRepo)
 
         val events = mutableListOf<HomeUiEvent>()
@@ -110,20 +82,16 @@ class HomeViewModelTest {
         val stateJob = launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 
-        viewModel.onScanCompleted("content://doc.pdf", null, 1, "مستند")
+        viewModel.onRequestDelete(doc)
         advanceUntilIdle()
-        val document = viewModel.uiState.value.documents.single()
-
-        viewModel.onRequestDelete(document)
-        advanceUntilIdle()
-        assertEquals(document, viewModel.uiState.value.pendingDeleteDocument)
+        assertEquals(doc, viewModel.uiState.value.pendingDeleteDocument)
 
         viewModel.onDismissDelete()
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.pendingDeleteDocument)
         assertEquals(1, viewModel.uiState.value.documents.size)
 
-        viewModel.onRequestDelete(document)
+        viewModel.onRequestDelete(doc)
         advanceUntilIdle()
         viewModel.onConfirmDelete()
         advanceUntilIdle()
@@ -138,7 +106,8 @@ class HomeViewModelTest {
 
     @Test
     fun onConfirmDelete_emitsDeleteFailedWhenRepositoryThrows() = runTest(testDispatcher) {
-        val fakeRepo = FakeDocumentRepository(failDelete = true)
+        val doc = ScannedDocument("id-1", "مستند 2026-12-20 20-45", "/tmp/doc.pdf", null, 1, 1024L, 1000L)
+        val fakeRepo = FakeDocumentRepository(initialDocs = listOf(doc), failDelete = true)
         val viewModel = HomeViewModel(fakeRepo)
 
         val events = mutableListOf<HomeUiEvent>()
@@ -146,11 +115,7 @@ class HomeViewModelTest {
         val stateJob = launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 
-        viewModel.onScanCompleted("content://doc.pdf", null, 1, "مستند")
-        advanceUntilIdle()
-        val document = viewModel.uiState.value.documents.single()
-
-        viewModel.onRequestDelete(document)
+        viewModel.onRequestDelete(doc)
         advanceUntilIdle()
         viewModel.onConfirmDelete()
         advanceUntilIdle()
@@ -164,29 +129,25 @@ class HomeViewModelTest {
     }
 
     private class FakeDocumentRepository(
-        private val failSave: Boolean = false,
+        initialDocs: List<ScannedDocument> = emptyList(),
         private val failDelete: Boolean = false,
     ) : DocumentRepository {
-        private val docs = MutableStateFlow<List<ScannedDocument>>(emptyList())
-        private var nextId = 1
+        private val docs = MutableStateFlow(initialDocs)
+        private var nextId = 100
 
         override fun observeDocuments(): Flow<List<ScannedDocument>> = docs
 
-        override suspend fun saveScannedDocument(
-            pdfSourceUri: String,
-            thumbnailSourceUri: String?,
-            pageCount: Int,
+        override suspend fun saveProcessedDocument(
+            renderedPagePaths: List<String>,
+            customTitle: String?,
             titlePrefix: String,
         ): ScannedDocument {
-            if (failSave) {
-                throw IllegalStateException("Save failure")
-            }
             val doc = ScannedDocument(
                 id = "id-${nextId++}",
-                title = "$titlePrefix 2026-12-20 20-45",
+                title = customTitle ?: "$titlePrefix 2026-12-20 20-45",
                 pdfPath = "/tmp/doc.pdf",
-                thumbnailPath = thumbnailSourceUri,
-                pageCount = pageCount,
+                thumbnailPath = null,
+                pageCount = renderedPagePaths.size,
                 fileSizeBytes = 1024L,
                 createdAt = 1_700_000_000_000L,
             )

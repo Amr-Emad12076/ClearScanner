@@ -18,7 +18,7 @@ class HomeViewModel(
     private val repository: DocumentRepository,
 ) : ViewModel() {
 
-    private val isSavingScan = MutableStateFlow(false)
+    private val searchQuery = MutableStateFlow("")
     private val pendingDeleteDocument = MutableStateFlow<ScannedDocument?>(null)
 
     private val _events = MutableSharedFlow<HomeUiEvent>()
@@ -26,13 +26,20 @@ class HomeViewModel(
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeDocuments(),
-        isSavingScan,
+        searchQuery,
         pendingDeleteDocument,
-    ) { documents, saving, pendingDelete ->
+    ) { allDocuments, query, pendingDelete ->
+        val trimmed = query.trim()
+        val filtered = if (trimmed.isEmpty()) {
+            allDocuments
+        } else {
+            allDocuments.filter { it.title.contains(trimmed, ignoreCase = true) }
+        }
         HomeUiState(
-            documents = documents,
+            documents = filtered,
+            searchQuery = query,
+            totalDocumentCount = allDocuments.size,
             isLoading = false,
-            isSavingScan = saving,
             pendingDeleteDocument = pendingDelete,
         )
     }.stateIn(
@@ -41,40 +48,8 @@ class HomeViewModel(
         initialValue = HomeUiState(),
     )
 
-    fun onScanCompleted(
-        pdfUri: String,
-        firstPageThumbnailUri: String?,
-        pageCount: Int,
-        titlePrefix: String,
-    ) {
-        if (isSavingScan.value) return
-        viewModelScope.launch {
-            isSavingScan.value = true
-            try {
-                repository.saveScannedDocument(
-                    pdfSourceUri = pdfUri,
-                    thumbnailSourceUri = firstPageThumbnailUri,
-                    pageCount = pageCount,
-                    titlePrefix = titlePrefix,
-                )
-            } catch (_: Throwable) {
-                _events.emit(HomeUiEvent.SaveFailed)
-            } finally {
-                isSavingScan.value = false
-            }
-        }
-    }
-
-    fun onScanSaveFailed() {
-        viewModelScope.launch {
-            _events.emit(HomeUiEvent.SaveFailed)
-        }
-    }
-
-    fun onScannerLaunchFailed() {
-        viewModelScope.launch {
-            _events.emit(HomeUiEvent.ScannerUnavailable)
-        }
+    fun onSearchQueryChanged(query: String) {
+        searchQuery.value = query
     }
 
     fun onRequestDelete(document: ScannedDocument) {

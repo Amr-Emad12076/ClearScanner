@@ -1,5 +1,5 @@
 # ClearScanner R8 / ProGuard Rules
-# Ready for Release builds (enable isMinifyEnabled = true and shrinkResources = true in Phase 4).
+# Ready for Release builds (enable isMinifyEnabled = true and shrinkResources = true in Phase 5).
 
 # --- Room Database ---
 -keep class * extends androidx.room.RoomDatabase { *; }
@@ -10,11 +10,14 @@
 }
 -dontwarn androidx.room.paging.**
 
-# --- Google ML Kit Document Scanner & Play Services ---
--keep class com.google.mlkit.vision.documentscanner.** { *; }
--keep class com.google.android.gms.common.** { *; }
--keep class com.google.android.gms.tasks.** { *; }
--dontwarn com.google.mlkit.**
+# --- OpenCV Android SDK ---
+-keep class org.opencv.** { *; }
+-dontwarn org.opencv.**
+
+# --- CameraX ---
+-keep class androidx.camera.** { *; }
+-keepclassmembers class androidx.camera.** { *; }
+-dontwarn androidx.camera.**
 
 # --- Coil ---
 -keepattributes *Annotation*

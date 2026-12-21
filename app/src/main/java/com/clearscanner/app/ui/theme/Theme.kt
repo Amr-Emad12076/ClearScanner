@@ -5,37 +5,56 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+
+data class ClearScannerAccentColors(
+    val textAccent: Color,
+    val isDark: Boolean,
+)
+
+val LocalClearScannerAccents = staticCompositionLocalOf {
+    ClearScannerAccentColors(
+        textAccent = EmeraldOnDarkTextAccent,
+        isDark = true,
+    )
+}
 
 private val DarkColorScheme = darkColorScheme(
-    primary = TealAccentDark,
-    onPrimary = TealOnPrimaryDark,
-    primaryContainer = TealContainerDark,
-    onPrimaryContainer = TealOnContainerDark,
-    background = SlateDarkBackground,
-    onBackground = SlateDarkTextPrimary,
-    surface = SlateDarkSurface,
-    onSurface = SlateDarkTextPrimary,
-    surfaceVariant = SlateDarkSurfaceVariant,
-    onSurfaceVariant = SlateDarkTextSecondary,
-    outline = SlateDarkBorder,
-    outlineVariant = SlateDarkBorder,
+    primary = EmeraldPrimaryDark,
+    onPrimary = EmeraldOnPrimaryDark,
+    primaryContainer = EmeraldContainerDark,
+    onPrimaryContainer = EmeraldOnContainerDark,
+    secondary = EmeraldOnDarkTextAccent,
+    onSecondary = EmeraldOnPrimaryDark,
+    background = EmeraldDarkBackground,
+    onBackground = EmeraldDarkTextPrimary,
+    surface = EmeraldDarkSurface,
+    onSurface = EmeraldDarkTextPrimary,
+    surfaceVariant = EmeraldDarkSurfaceVariant,
+    onSurfaceVariant = EmeraldDarkTextSecondary,
+    outline = EmeraldDarkBorder,
+    outlineVariant = EmeraldDarkBorder,
     error = ErrorDark,
     onError = OnErrorDark,
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = TealAccentLight,
-    onPrimary = TealOnPrimaryLight,
-    primaryContainer = TealContainerLight,
-    onPrimaryContainer = TealOnContainerLight,
-    background = SlateLightBackground,
-    onBackground = SlateLightTextPrimary,
-    surface = SlateLightSurface,
-    onSurface = SlateLightTextPrimary,
-    surfaceVariant = SlateLightSurfaceVariant,
-    onSurfaceVariant = SlateLightTextSecondary,
-    outline = SlateLightBorder,
-    outlineVariant = SlateLightBorder,
+    primary = EmeraldPrimaryLight,
+    onPrimary = EmeraldOnPrimaryLight,
+    primaryContainer = EmeraldContainerLight,
+    onPrimaryContainer = EmeraldOnContainerLight,
+    secondary = EmeraldPrimaryLight,
+    onSecondary = EmeraldOnPrimaryLight,
+    background = EmeraldLightBackground,
+    onBackground = EmeraldLightTextPrimary,
+    surface = EmeraldLightSurface,
+    onSurface = EmeraldLightTextPrimary,
+    surfaceVariant = EmeraldLightSurfaceVariant,
+    onSurfaceVariant = EmeraldLightTextSecondary,
+    outline = EmeraldLightBorder,
+    outlineVariant = EmeraldLightBorder,
     error = ErrorLight,
     onError = OnErrorLight,
 )
@@ -46,10 +65,16 @@ fun ClearScannerTheme(
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = ClearScannerTypography,
-        content = content,
+    val accents = ClearScannerAccentColors(
+        textAccent = if (darkTheme) EmeraldOnDarkTextAccent else EmeraldPrimaryLight,
+        isDark = darkTheme,
     )
+
+    CompositionLocalProvider(LocalClearScannerAccents provides accents) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = ClearScannerTypography,
+            content = content,
+        )
+    }
 }

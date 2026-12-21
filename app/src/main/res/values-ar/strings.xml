@@ -1,26 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ClearScanner</string>
-    <string name="action_scan_document">مسح مستند</string>
+    <string name="action_scan_document">مسح ضوئي</string>
     <string name="default_document_title_prefix">مستند</string>
     <string name="empty_state_title">لا توجد مستندات بعد</string>
-    <string name="empty_state_subtitle">اضغط على \"مسح مستند\" لمسح أول ورقة أو الاستيراد من المعرض</string>
+    <string name="empty_state_subtitle">اضغط على \"مسح ضوئي\" لالتقاط أول مستند أو الاستيراد من المعرض</string>
+    <string name="search_placeholder">بحث في المستندات...</string>
+    <string name="action_clear_search">مسح البحث</string>
+    <string name="empty_search_title">لا توجد مستندات مطابقة</string>
+    <string name="empty_search_subtitle">جرّب البحث بكلمة أخرى من عنوان المستند</string>
+    <string name="action_import_gallery">استيراد من المعرض</string>
     <string name="action_more_options">خيارات إضافية</string>
     <string name="action_share_pdf">مشاركة PDF</string>
+    <string name="action_save_downloads">حفظ في التنزيلات</string>
+    <string name="action_open_external">فتح بتطبيق خارجي</string>
     <string name="action_delete">حذف</string>
     <string name="share_pdf_chooser_title">مشاركة ملف PDF</string>
+    <string name="snackbar_exported_downloads">تم الحفظ في التنزيلات (%1$s)</string>
+    <string name="snackbar_export_failed">تعذر تصدير ملف PDF</string>
+    <string name="viewer_load_failed">تعذر عرض ملف PDF هذا</string>
+    <string name="review_move_page_prev">نقل الصفحة للأمام</string>
+    <string name="review_move_page_next">نقل الصفحة للخلف</string>
     <string name="delete_dialog_title">حذف المستند؟</string>
     <string name="delete_dialog_message">هل أنت متأكد من حذف \"%1$s\" نهائياً؟</string>
     <string name="delete_dialog_confirm">حذف</string>
     <string name="delete_dialog_cancel">إلغاء</string>
-    <string name="saving_scan_progress">جارٍ حفظ المستند…</string>
     <string name="snackbar_document_deleted">تم حذف المستند</string>
     <string name="snackbar_no_pdf_viewer">لا يوجد تطبيق لعرض ملفات PDF مثبت على هذا الجهاز</string>
     <string name="snackbar_file_missing">تعذر العثور على ملف المستند</string>
     <string name="snackbar_save_failed">تعذر حفظ المستند الممسوح</string>
     <string name="snackbar_delete_failed">تعذر حذف المستند</string>
-    <string name="snackbar_scanner_unavailable">تعذر تشغيل الماسح الضوئي. تأكد من توفر خدمات Google Play.</string>
     <string name="thumbnail_content_description">معاينة الصفحة الأولى للمستند</string>
+
+    <!-- Camera & Permissions -->
+    <string name="camera_permission_title">يلزم السماح باستخدام الكاميرا</string>
+    <string name="camera_permission_rationale">يستخدم ClearScanner الكاميرا محلياً على جهازك لالتقاط المستندات فقط. لا يتم رفع أي صورة خارج هاتفك.</string>
+    <string name="camera_permission_grant">السماح بالكاميرا</string>
+    <string name="camera_permission_settings">فتح الإعدادات</string>
+    <string name="camera_close">إغلاق الكاميرا</string>
+    <string name="camera_flash_off">إيقاف الفلاش</string>
+    <string name="camera_flash_auto">فلاش تلقائي</string>
+    <string name="camera_flash_on">تشغيل الفلاش</string>
+    <string name="camera_auto_toggle">تلقائي</string>
+    <string name="camera_shutter">التقاط صفحة</string>
+    <string name="camera_gallery">المعرض</string>
+    <string name="camera_init_failed">تعذر تشغيل الكاميرا على هذا الجهاز</string>
+    <string name="camera_capture_failed">تعذر التقاط الصورة</string>
+    <string name="processing_page">جارٍ المعالجة…</string>
+    <string name="scanner_engine_unavailable">تعذر تهيئة محرك معالجة الصور</string>
+    <string name="import_failed">تعذر استيراد الصورة المحددة</string>
+    <string name="zoom_level">%1$.1fx</string>
+
+    <!-- Review & Adjust Corners -->
+    <string name="review_back">رجوع</string>
+    <string name="review_edit_title">تعديل العنوان</string>
+    <string name="review_title_dialog_heading">عنوان المستند</string>
+    <string name="review_title_save">حفظ</string>
+    <string name="review_page_indicator">%1$d / %2$d</string>
+    <string name="review_add_page">إضافة صفحة</string>
+    <string name="review_delete_page">حذف الصفحة</string>
+    <string name="review_save_pdf">حفظ PDF</string>
+    <string name="review_creating_pdf">جارٍ إنشاء ملف PDF…</string>
+    <string name="review_rotate">تدوير</string>
+    <string name="review_adjust_corners">تعديل الزوايا</string>
+    <string name="review_apply_all">تطبيق على الكل</string>
+    <string name="review_discard_title">تجاهل المسح؟</string>
+    <string name="review_discard_message">سيتم حذف الصفحات غير المحفوظة في هذه الجلسة.</string>
+    <string name="review_discard_confirm">تجاهل</string>
+    <string name="filter_original">الأصلي</string>
+    <string name="filter_magic_color">ألوان سحرية</string>
+    <string name="filter_sharp_bw">نص حاد</string>
+    <string name="filter_grayscale">رمادي</string>
+    <string name="adjust_corners_title">تعديل الزوايا</string>
+    <string name="adjust_corners_hint">اسحب الزوايا لتتطابق مع حواف المستند</string>
+    <string name="adjust_corners_reset">إعادة تعيين</string>
+    <string name="adjust_corners_done">تم</string>
 
     <string name="unit_bytes">ب</string>
     <string name="unit_kb">ك.ب</string>
@@ -30,6 +84,15 @@
     <plurals name="page_count">
         <item quantity="zero">0 صفحات</item>
         <item quantity="one">صفحة واحدة</item>
+        <item quantity="two">صفحتان</item>
+        <item quantity="few">%d صفحات</item>
+        <item quantity="many">%d صفحة</item>
+        <item quantity="other">%d صفحة</item>
+    </plurals>
+
+    <plurals name="camera_pages_pill">
+        <item quantity="zero">0 صفحات</item>
+        <item quantity="one">صفحة %d</item>
         <item quantity="two">صفحتان</item>
         <item quantity="few">%d صفحات</item>
         <item quantity="many">%d صفحة</item>

@@ -10,5 +10,8 @@ class ClearScannerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Initialize OpenCV early and clear any orphaned session files left by killed processes.
+        container.openCvProcessor.initialize()
+        container.sessionStore.clearAllSessions()
     }
 }

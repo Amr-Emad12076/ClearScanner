@@ -14,7 +14,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,11 +38,11 @@ class DocumentRepositoryImplTest {
     }
 
     @Test
-    fun saveScannedDocument_persistsFilesAndEmitsNewestFirst() = runTest {
+    fun saveProcessedDocument_persistsPdfAndEmitsNewestFirst() = runTest {
         val dao = FakeScannedDocumentDao()
         val storage = TempFolderScanFileStorage(tempFolder.root)
-        val sourcePdf = tempFolder.newFile("src.pdf").apply { writeBytes(ByteArray(2048) { 1 }) }
-        val sourceThumb = tempFolder.newFile("src.jpg").apply { writeBytes(ByteArray(512) { 2 }) }
+        val page1 = tempFolder.newFile("p1.jpg").apply { writeBytes(ByteArray(1024) { 1 }) }
+        val page2 = tempFolder.newFile("p2.jpg").apply { writeBytes(ByteArray(2048) { 2 }) }
 
         var nextId = 1
         var nextTime = fixedMillis(2026, 12, 20, 10, 0)
@@ -56,24 +55,24 @@ class DocumentRepositoryImplTest {
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
-        val first = repository.saveScannedDocument(
-            pdfSourceUri = sourcePdf.absolutePath,
-            thumbnailSourceUri = sourceThumb.absolutePath,
-            pageCount = 3,
+        val first = repository.saveProcessedDocument(
+            renderedPagePaths = listOf(page1.absolutePath, page2.absolutePath),
+            customTitle = null,
             titlePrefix = "مستند",
         )
 
         nextTime = fixedMillis(2026, 12, 20, 12, 30)
-        val second = repository.saveScannedDocument(
-            pdfSourceUri = sourcePdf.absolutePath,
-            thumbnailSourceUri = sourceThumb.absolutePath,
-            pageCount = 1,
+        val second = repository.saveProcessedDocument(
+            renderedPagePaths = listOf(page1.absolutePath),
+            customTitle = "فاتورة شركة النور",
             titlePrefix = "مستند",
         )
 
         assertEquals("مستند 2026-12-20 10-00", first.title)
-        assertEquals(2048L, first.fileSizeBytes)
-        assertEquals(3, first.pageCount)
+        assertEquals("فاتورة شركة النور", second.title)
+        assertEquals(2, first.pageCount)
+        assertEquals(1, second.pageCount)
+        assertTrue(first.fileSizeBytes > 0L)
         assertTrue(File(first.pdfPath).exists())
         assertNotNull(first.thumbnailPath)
         assertTrue(File(first.thumbnailPath!!).exists())
@@ -83,38 +82,10 @@ class DocumentRepositoryImplTest {
     }
 
     @Test
-    fun saveScannedDocument_succeedsWithoutThumbnail() = runTest {
-        val dao = FakeScannedDocumentDao()
-        val storage = TempFolderScanFileStorage(tempFolder.root)
-        val sourcePdf = tempFolder.newFile("only.pdf").apply { writeBytes(ByteArray(1024) { 3 }) }
-
-        val repository = DocumentRepositoryImpl(
-            dao = dao,
-            storage = storage,
-            clock = { fixedMillis(2026, 12, 20, 14, 15) },
-            idGenerator = { "no-thumb-id" },
-            timeZoneProvider = { utc },
-            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
-        )
-
-        val saved = repository.saveScannedDocument(
-            pdfSourceUri = sourcePdf.absolutePath,
-            thumbnailSourceUri = null,
-            pageCount = 0,
-            titlePrefix = "Document",
-        )
-
-        assertNull(saved.thumbnailPath)
-        assertEquals(1, saved.pageCount)
-        assertEquals(1024L, saved.fileSizeBytes)
-        assertTrue(File(saved.pdfPath).exists())
-    }
-
-    @Test
-    fun saveScannedDocument_cleansUpDirectoryWhenDaoInsertFails() = runTest {
+    fun saveProcessedDocument_cleansUpDirectoryWhenDaoInsertFails() = runTest {
         val dao = FakeScannedDocumentDao(failOnInsert = true)
         val storage = TempFolderScanFileStorage(tempFolder.root)
-        val sourcePdf = tempFolder.newFile("fail.pdf").apply { writeBytes(ByteArray(512) { 4 }) }
+        val page = tempFolder.newFile("fail.jpg").apply { writeBytes(ByteArray(512) { 4 }) }
 
         val repository = DocumentRepositoryImpl(
             dao = dao,
@@ -127,10 +98,9 @@ class DocumentRepositoryImplTest {
 
         var threw = false
         try {
-            repository.saveScannedDocument(
-                pdfSourceUri = sourcePdf.absolutePath,
-                thumbnailSourceUri = null,
-                pageCount = 2,
+            repository.saveProcessedDocument(
+                renderedPagePaths = listOf(page.absolutePath),
+                customTitle = null,
                 titlePrefix = "مستند",
             )
         } catch (_: IllegalStateException) {
@@ -146,7 +116,7 @@ class DocumentRepositoryImplTest {
     fun deleteDocument_removesDatabaseEntryAndFilesOnDisk() = runTest {
         val dao = FakeScannedDocumentDao()
         val storage = TempFolderScanFileStorage(tempFolder.root)
-        val sourcePdf = tempFolder.newFile("delete.pdf").apply { writeBytes(ByteArray(256) { 5 }) }
+        val page = tempFolder.newFile("delete.jpg").apply { writeBytes(ByteArray(256) { 5 }) }
 
         val repository = DocumentRepositoryImpl(
             dao = dao,
@@ -157,10 +127,9 @@ class DocumentRepositoryImplTest {
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
-        val saved = repository.saveScannedDocument(
-            pdfSourceUri = sourcePdf.absolutePath,
-            thumbnailSourceUri = null,
-            pageCount = 1,
+        val saved = repository.saveProcessedDocument(
+            renderedPagePaths = listOf(page.absolutePath),
+            customTitle = null,
             titlePrefix = "مستند",
         )
         val scanDir = File(tempFolder.root, "scans/delete-id")
@@ -198,25 +167,22 @@ class DocumentRepositoryImplTest {
     private class TempFolderScanFileStorage(
         private val rootDir: File,
     ) : ScanFileStorage {
-        override suspend fun persistScan(
+        override suspend fun persistGeneratedPdf(
             documentId: String,
-            pdfSourceUri: String,
-            thumbnailSourceUri: String?,
             pdfFileName: String,
+            pageImagePaths: List<String>,
         ): PersistedScanFiles {
             val dir = File(rootDir, "scans/$documentId").apply { mkdirs() }
             val pdfTarget = File(dir, pdfFileName)
-            File(pdfSourceUri).copyTo(pdfTarget, overwrite = true)
+            val totalBytes = pageImagePaths.sumOf { File(it).length() }
+            pdfTarget.writeBytes(ByteArray(totalBytes.toInt().coerceAtLeast(1)) { 7 })
 
-            val thumbPath = thumbnailSourceUri?.let { src ->
-                val thumbTarget = File(dir, "thumbnail.jpg")
-                File(src).copyTo(thumbTarget, overwrite = true)
-                thumbTarget.absolutePath
-            }
+            val thumbTarget = File(dir, "thumbnail.jpg")
+            File(pageImagePaths.first()).copyTo(thumbTarget, overwrite = true)
 
             return PersistedScanFiles(
                 pdfPath = pdfTarget.absolutePath,
-                thumbnailPath = thumbPath,
+                thumbnailPath = thumbTarget.absolutePath,
                 fileSizeBytes = pdfTarget.length(),
             )
         }
