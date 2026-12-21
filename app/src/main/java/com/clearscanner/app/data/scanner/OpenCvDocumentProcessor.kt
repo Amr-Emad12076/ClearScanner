@@ -333,7 +333,7 @@ class OpenCvDocumentProcessor : DocumentImageProcessor {
                 MatOfPoint2f(*contour.toArray()).useMat { curve2f ->
                     val peri = Imgproc.arcLength(curve2f, true)
                     for (epsFactor in doubleArrayOf(0.02, 0.03, 0.04, 0.05)) {
-                        MatOfPoint2f().useMat { approx ->
+                        val matched = MatOfPoint2f().useMat { approx ->
                             Imgproc.approxPolyDP(curve2f, approx, epsFactor * peri, true)
                             if (approx.rows() == 4) {
                                 val normalizedPts = approx.toList().map { pt ->
@@ -349,10 +349,15 @@ class OpenCvDocumentProcessor : DocumentImageProcessor {
                                         bestArea = area
                                         bestQuad = ordered.clamped()
                                     }
-                                    break
+                                    true
+                                } else {
+                                    false
                                 }
+                            } else {
+                                false
                             }
                         }
+                        if (matched) break
                     }
                 }
             }
