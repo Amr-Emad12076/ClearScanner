@@ -57,12 +57,13 @@
     <string name="review_title_dialog_heading">Document title</string>
     <string name="review_title_save">Save</string>
     <string name="review_page_indicator">%1$d / %2$d</string>
-    <string name="review_add_page">Add page</string>
-    <string name="review_delete_page">Delete page</string>
+    <string name="review_tool_enhance">Enhance</string>
+    <string name="review_tool_corners">Corners</string>
+    <string name="review_tool_rotate">Rotate</string>
+    <string name="review_tool_add">Add</string>
+    <string name="review_tool_delete">Delete</string>
     <string name="review_save_pdf">Save PDF</string>
     <string name="review_creating_pdf">Creating PDF…</string>
-    <string name="review_rotate">Rotate</string>
-    <string name="review_adjust_corners">Adjust Corners</string>
     <string name="review_apply_all">Apply to all</string>
     <string name="review_discard_title">Discard scan?</string>
     <string name="review_discard_message">Unsaved pages in this session will be discarded.</string>

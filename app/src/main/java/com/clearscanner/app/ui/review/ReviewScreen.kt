@@ -24,16 +24,20 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.RotateRight
-import androidx.compose.material.icons.outlined.AddAPhoto
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Crop
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.SaveAlt
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FilterBAndW
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,10 +45,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -63,6 +67,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -132,6 +138,7 @@ fun ReviewScreen(
     }
 
     val activePage = uiState.activePage
+    val controlsEnabled = !uiState.isProcessing && !uiState.isSaving
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -143,7 +150,7 @@ fun ReviewScreen(
                 navigationIcon = {
                     IconButton(onClick = { showDiscardDialog = true }) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.review_back),
                             tint = MaterialTheme.colorScheme.onBackground,
                         )
@@ -169,37 +176,10 @@ fun ReviewScreen(
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         Icon(
-                            imageVector = Icons.Outlined.Edit,
+                            imageVector = Icons.Rounded.Edit,
                             contentDescription = stringResource(R.string.review_edit_title),
                             tint = accents.textAccent,
                             modifier = Modifier.size(16.dp),
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = onAddPage,
-                        enabled = !uiState.isProcessing && !uiState.isSaving,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AddAPhoto,
-                            contentDescription = stringResource(R.string.review_add_page),
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            val nowEmpty = sessionViewModel.deleteActivePage()
-                            if (nowEmpty) {
-                                onDiscard()
-                            }
-                        },
-                        enabled = activePage != null && !uiState.isProcessing && !uiState.isSaving,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = stringResource(R.string.review_delete_page),
-                            tint = MaterialTheme.colorScheme.error,
                         )
                     }
                 },
@@ -221,19 +201,20 @@ fun ReviewScreen(
                         .padding(top = 10.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // Filter strip (4 strictly separate pipelines)
+                    // Unclipped horizontal scrollable filter strip with generous 16dp edge padding.
                     LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         items(ScanFilter.entries) { filter ->
                             val selected = activePage?.filter == filter
-                            val labelRes = when (filter) {
-                                ScanFilter.ORIGINAL -> R.string.filter_original
-                                ScanFilter.MAGIC_COLOR -> R.string.filter_magic_color
-                                ScanFilter.SHARP_BW -> R.string.filter_sharp_bw
-                                ScanFilter.GRAYSCALE -> R.string.filter_grayscale
+                            val (labelRes, filterIcon) = when (filter) {
+                                ScanFilter.ORIGINAL -> R.string.filter_original to Icons.Rounded.Image
+                                ScanFilter.MAGIC_COLOR -> R.string.filter_magic_color to Icons.Rounded.AutoFixHigh
+                                ScanFilter.SHARP_BW -> R.string.filter_sharp_bw to Icons.Rounded.Contrast
+                                ScanFilter.GRAYSCALE -> R.string.filter_grayscale to Icons.Rounded.FilterBAndW
                             }
                             FilterChip(
                                 selected = selected,
@@ -242,23 +223,24 @@ fun ReviewScreen(
                                     Text(
                                         text = stringResource(labelRes),
                                         style = MaterialTheme.typography.bodySmall.copy(
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         ),
+                                        maxLines = 1,
                                     )
                                 },
-                                leadingIcon = if (selected) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                } else {
-                                    null
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (selected) Icons.Rounded.Check else filterIcon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
                                 },
-                                enabled = !uiState.isProcessing && !uiState.isSaving,
+                                enabled = controlsEnabled,
+                                shape = RoundedCornerShape(12.dp),
                                 colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    labelColor = MaterialTheme.colorScheme.onSurface,
+                                    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     selectedLeadingIconColor = accents.textAccent,
@@ -275,107 +257,123 @@ fun ReviewScreen(
                         if (uiState.pages.size > 1 && activePage != null) {
                             item {
                                 TextButton(
-                                    onClick = { sessionViewModel.applyFilterToAllPages(activePage.filter) },
-                                    enabled = !uiState.isProcessing && !uiState.isSaving,
+                                    onClick = {
+                                        sessionViewModel.applyFilterToAllPages(
+                                            filter = activePage.filter,
+                                            highContrast = activePage.highContrast,
+                                        )
+                                    },
+                                    enabled = controlsEnabled,
                                 ) {
                                     Text(
                                         text = stringResource(R.string.review_apply_all),
                                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = accents.textAccent,
+                                        maxLines = 1,
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Bottom action bar matching BRAND_MOCKUP.jpg right phone: Save PDF, Rotate, Adjust Corners
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+
+                    // Row 1: Modern vertical icon-above-label tool strip (zero truncation).
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(
-                            onClick = { sessionViewModel.saveDocument(titlePrefix) },
-                            enabled = uiState.pages.isNotEmpty() && !uiState.isProcessing && !uiState.isSaving,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1.3f).height(46.dp),
-                        ) {
-                            if (uiState.isSaving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.review_creating_pdf),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.SaveAlt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.review_save_pdf),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = sessionViewModel::rotateActivePage90,
-                            enabled = activePage != null && !uiState.isProcessing && !uiState.isSaving,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            contentPadding = PaddingValues(horizontal = 10.dp),
-                            modifier = Modifier.weight(0.85f).height(46.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.RotateRight,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.review_rotate),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-
-                        OutlinedButton(
+                        ReviewToolItem(
+                            icon = Icons.Rounded.AutoFixHigh,
+                            label = stringResource(R.string.review_tool_enhance),
+                            enabled = activePage != null && controlsEnabled,
+                            tint = if (activePage?.highContrast == true) accents.textAccent else MaterialTheme.colorScheme.onSurface,
+                            highlighted = activePage?.highContrast == true,
+                            onClick = sessionViewModel::toggleHighContrastForActivePage,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ReviewToolItem(
+                            icon = Icons.Rounded.Crop,
+                            label = stringResource(R.string.review_tool_corners),
+                            enabled = activePage != null && controlsEnabled,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             onClick = onAdjustCorners,
-                            enabled = activePage != null && !uiState.isProcessing && !uiState.isSaving,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            contentPadding = PaddingValues(horizontal = 10.dp),
-                            modifier = Modifier.weight(1.05f).height(46.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Crop,
-                                contentDescription = null,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ReviewToolItem(
+                            icon = Icons.AutoMirrored.Rounded.RotateRight,
+                            label = stringResource(R.string.review_tool_rotate),
+                            enabled = activePage != null && controlsEnabled,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            onClick = sessionViewModel::rotateActivePage90,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ReviewToolItem(
+                            icon = Icons.Rounded.AddPhotoAlternate,
+                            label = stringResource(R.string.review_tool_add),
+                            enabled = controlsEnabled,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            onClick = onAddPage,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ReviewToolItem(
+                            icon = Icons.Rounded.DeleteOutline,
+                            label = stringResource(R.string.review_tool_delete),
+                            enabled = activePage != null && controlsEnabled,
+                            tint = MaterialTheme.colorScheme.error,
+                            onClick = {
+                                val nowEmpty = sessionViewModel.deleteActivePage()
+                                if (nowEmpty) {
+                                    onDiscard()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    // Row 2: Full-width Emerald Primary Pill Button (Save PDF).
+                    Button(
+                        onClick = { sessionViewModel.saveDocument(titlePrefix) },
+                        enabled = uiState.pages.isNotEmpty() && controlsEnabled,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .height(50.dp),
+                    ) {
+                        if (uiState.isSaving) {
+                            CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                tint = accents.textAccent,
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(R.string.review_adjust_corners),
-                                color = MaterialTheme.colorScheme.onSurface,
+                                text = stringResource(R.string.review_creating_pdf),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.PictureAsPdf,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.review_save_pdf),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
                             )
                         }
                     }
@@ -433,11 +431,11 @@ fun ReviewScreen(
                         ) {
                             IconButton(
                                 onClick = { sessionViewModel.moveActivePage(-1) },
-                                enabled = uiState.activePageIndex > 0 && !uiState.isProcessing && !uiState.isSaving,
+                                enabled = uiState.activePageIndex > 0 && controlsEnabled,
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                                     contentDescription = stringResource(R.string.review_move_page_prev),
                                     tint = if (uiState.activePageIndex > 0) accents.textAccent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                     modifier = Modifier.size(20.dp),
@@ -455,11 +453,11 @@ fun ReviewScreen(
                             )
                             IconButton(
                                 onClick = { sessionViewModel.moveActivePage(1) },
-                                enabled = uiState.activePageIndex < uiState.pages.lastIndex && !uiState.isProcessing && !uiState.isSaving,
+                                enabled = uiState.activePageIndex < uiState.pages.lastIndex && controlsEnabled,
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = stringResource(R.string.review_move_page_next),
                                     tint = if (uiState.activePageIndex < uiState.pages.lastIndex) accents.textAccent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                     modifier = Modifier.size(20.dp),
@@ -575,6 +573,49 @@ fun ReviewScreen(
                     )
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun ReviewToolItem(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    tint: Color,
+    highlighted: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bgColor = if (highlighted) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+    } else {
+        Color.Transparent
+    }
+    val effectiveTint = if (enabled) tint else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(bgColor)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = effectiveTint,
+            modifier = Modifier.size(22.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = effectiveTint,
+            maxLines = 1,
         )
     }
 }

@@ -36,6 +36,7 @@ data class ScanSessionPage(
     val autoDetectedQuad: DocumentQuad,
     val rotationDegrees: Int = 0,
     val filter: ScanFilter = ScanFilter.MAGIC_COLOR,
+    val highContrast: Boolean = false,
     val warpedVersion: Long = 1L,
     val renderVersion: Long = 1L,
 )
@@ -128,7 +129,10 @@ class ScanSessionViewModel(
                     dims
                 }
 
-                val detected = imageProcessor.detectQuadFromFile(origFile.absolutePath)
+                val detected = imageProcessor.detectQuadFromFile(
+                    imagePath = origFile.absolutePath,
+                    strictGalleryMode = false,
+                )
                     ?: hintedQuad?.takeIf { DocumentQuad.isValid(it) }
                     ?: DocumentQuad.FULL_FRAME
 
@@ -141,6 +145,7 @@ class ScanSessionViewModel(
                 imageProcessor.applyFilterToFile(
                     warpedPath = warpedFile.absolutePath,
                     filter = ScanFilter.MAGIC_COLOR,
+                    highContrast = false,
                     outputPath = renderFile.absolutePath,
                 )
 
@@ -155,6 +160,7 @@ class ScanSessionViewModel(
                     autoDetectedQuad = detected,
                     rotationDegrees = 0,
                     filter = ScanFilter.MAGIC_COLOR,
+                    highContrast = false,
                     warpedVersion = 1L,
                     renderVersion = 1L,
                 )
@@ -170,7 +176,6 @@ class ScanSessionViewModel(
                     )
                 }
 
-                // Show captured shot preview for exactly 0.5 seconds before returning to live camera.
                 delay(CAPTURE_PREVIEW_DURATION_MS)
                 _uiState.update { state ->
                     if (state.lastCapturedPreviewPath == page.renderedPath) {
@@ -216,9 +221,11 @@ class ScanSessionViewModel(
                         )
                     }
 
-                    // Auto-align, auto-crop, and apply default Magic Color filter immediately.
-                    val detected = imageProcessor.detectQuadFromFile(origFile.absolutePath)
-                        ?: DocumentQuad.FULL_FRAME
+                    // Strict gallery mode: defaults safely to FULL_FRAME if no clear outer desk boundary exists.
+                    val detected = imageProcessor.detectQuadFromFile(
+                        imagePath = origFile.absolutePath,
+                        strictGalleryMode = true,
+                    ) ?: DocumentQuad.FULL_FRAME
 
                     imageProcessor.warpAndRotateToFile(
                         originalPath = origFile.absolutePath,
@@ -229,6 +236,7 @@ class ScanSessionViewModel(
                     imageProcessor.applyFilterToFile(
                         warpedPath = warpedFile.absolutePath,
                         filter = ScanFilter.MAGIC_COLOR,
+                        highContrast = false,
                         outputPath = renderFile.absolutePath,
                     )
 
@@ -244,6 +252,7 @@ class ScanSessionViewModel(
                             autoDetectedQuad = detected,
                             rotationDegrees = 0,
                             filter = ScanFilter.MAGIC_COLOR,
+                            highContrast = false,
                             warpedVersion = 1L,
                             renderVersion = 1L,
                         ),
@@ -304,50 +313,27 @@ class ScanSessionViewModel(
         }
     }
 
-    /**
-     * Instant filter switch using the cached warped intermediate JPEG (zero re-warping).
-     */
     fun setFilterForActivePage(filter: ScanFilter) {
         val state = _uiState.value
-        val pageIndex = state.activePageIndex
         val page = state.activePage ?: return
         if (page.filter == filter || state.isProcessing || state.isSaving) return
-        val sessionDir = currentSessionDir ?: return
+        val nextHighContrast = if (filter == ScanFilter.ORIGINAL) false else page.highContrast
+        reapplyFilterOnActivePage(filter = filter, highContrast = nextHighContrast)
+    }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isProcessing = true) }
-            try {
-                val nextRenderVer = page.renderVersion + 1L
-                val nextRenderFile = File(sessionDir, "${page.pageId}_render_$nextRenderVer.jpg")
-                imageProcessor.applyFilterToFile(
-                    warpedPath = page.warpedPath,
-                    filter = filter,
-                    outputPath = nextRenderFile.absolutePath,
-                )
-                val oldFile = File(page.renderedPath)
-                if (oldFile.exists() && oldFile.absolutePath != nextRenderFile.absolutePath) {
-                    oldFile.delete()
-                }
-                val updated = page.copy(
-                    filter = filter,
-                    renderedPath = nextRenderFile.absolutePath,
-                    renderVersion = nextRenderVer,
-                )
-                _uiState.update { current ->
-                    val list = current.pages.toMutableList()
-                    if (pageIndex in list.indices) {
-                        list[pageIndex] = updated
-                    }
-                    current.copy(pages = list, isProcessing = false)
-                }
-            } catch (_: Throwable) {
-                _uiState.update { it.copy(isProcessing = false) }
-                _events.emit(ScanSessionEvent.CaptureFailed)
-            }
+    fun toggleHighContrastForActivePage() {
+        val state = _uiState.value
+        val page = state.activePage ?: return
+        if (state.isProcessing || state.isSaving) return
+        // If user taps Enhance while on ORIGINAL, jump to MAGIC_COLOR + highContrast for immediate visible effect.
+        if (page.filter == ScanFilter.ORIGINAL) {
+            reapplyFilterOnActivePage(filter = ScanFilter.MAGIC_COLOR, highContrast = true)
+        } else {
+            reapplyFilterOnActivePage(filter = page.filter, highContrast = !page.highContrast)
         }
     }
 
-    fun applyFilterToAllPages(filter: ScanFilter) {
+    fun applyFilterToAllPages(filter: ScanFilter, highContrast: Boolean) {
         val state = _uiState.value
         if (state.pages.isEmpty() || state.isProcessing || state.isSaving) return
         val sessionDir = currentSessionDir ?: return
@@ -356,7 +342,7 @@ class ScanSessionViewModel(
             _uiState.update { it.copy(isProcessing = true) }
             try {
                 val updatedPages = state.pages.map { page ->
-                    if (page.filter == filter) {
+                    if (page.filter == filter && page.highContrast == highContrast) {
                         page
                     } else {
                         val nextVer = page.renderVersion + 1L
@@ -364,11 +350,13 @@ class ScanSessionViewModel(
                         imageProcessor.applyFilterToFile(
                             warpedPath = page.warpedPath,
                             filter = filter,
+                            highContrast = highContrast,
                             outputPath = nextFile.absolutePath,
                         )
                         File(page.renderedPath).delete()
                         page.copy(
                             filter = filter,
+                            highContrast = highContrast,
                             renderedPath = nextFile.absolutePath,
                             renderVersion = nextVer,
                         )
@@ -392,6 +380,7 @@ class ScanSessionViewModel(
             newQuad = page.quad,
             newRotation = nextRotation,
             newFilter = page.filter,
+            newHighContrast = page.highContrast,
         )
     }
 
@@ -404,6 +393,7 @@ class ScanSessionViewModel(
             newQuad = newQuad.clamped(),
             newRotation = page.rotationDegrees,
             newFilter = page.filter,
+            newHighContrast = page.highContrast,
         )
     }
 
@@ -458,11 +448,53 @@ class ScanSessionViewModel(
         clearSessionFiles()
     }
 
+    private fun reapplyFilterOnActivePage(filter: ScanFilter, highContrast: Boolean) {
+        val state = _uiState.value
+        val pageIndex = state.activePageIndex
+        val page = state.activePage ?: return
+        val sessionDir = currentSessionDir ?: return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isProcessing = true) }
+            try {
+                val nextRenderVer = page.renderVersion + 1L
+                val nextRenderFile = File(sessionDir, "${page.pageId}_render_$nextRenderVer.jpg")
+                imageProcessor.applyFilterToFile(
+                    warpedPath = page.warpedPath,
+                    filter = filter,
+                    highContrast = highContrast,
+                    outputPath = nextRenderFile.absolutePath,
+                )
+                val oldFile = File(page.renderedPath)
+                if (oldFile.exists() && oldFile.absolutePath != nextRenderFile.absolutePath) {
+                    oldFile.delete()
+                }
+                val updated = page.copy(
+                    filter = filter,
+                    highContrast = highContrast,
+                    renderedPath = nextRenderFile.absolutePath,
+                    renderVersion = nextRenderVer,
+                )
+                _uiState.update { current ->
+                    val list = current.pages.toMutableList()
+                    if (pageIndex in list.indices) {
+                        list[pageIndex] = updated
+                    }
+                    current.copy(pages = list, isProcessing = false)
+                }
+            } catch (_: Throwable) {
+                _uiState.update { it.copy(isProcessing = false) }
+                _events.emit(ScanSessionEvent.CaptureFailed)
+            }
+        }
+    }
+
     private fun rewarpAndRenderPage(
         pageIndex: Int,
         newQuad: DocumentQuad,
         newRotation: Int,
         newFilter: ScanFilter,
+        newHighContrast: Boolean,
     ) {
         val state = _uiState.value
         val page = state.pages.getOrNull(pageIndex) ?: return
@@ -485,6 +517,7 @@ class ScanSessionViewModel(
                 imageProcessor.applyFilterToFile(
                     warpedPath = nextWarpedFile.absolutePath,
                     filter = newFilter,
+                    highContrast = newHighContrast,
                     outputPath = nextRenderFile.absolutePath,
                 )
 
@@ -501,6 +534,7 @@ class ScanSessionViewModel(
                     quad = newQuad,
                     rotationDegrees = newRotation,
                     filter = newFilter,
+                    highContrast = newHighContrast,
                     warpedPath = nextWarpedFile.absolutePath,
                     renderedPath = nextRenderFile.absolutePath,
                     warpedVersion = nextWarpedVer,

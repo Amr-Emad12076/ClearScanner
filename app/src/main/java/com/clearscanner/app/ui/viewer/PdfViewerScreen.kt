@@ -22,11 +22,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -181,7 +181,7 @@ fun PdfViewerScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.review_back),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
@@ -198,7 +198,7 @@ fun PdfViewerScreen(
                 actions = {
                     IconButton(onClick = { onExportDownloads(document) }) {
                         Icon(
-                            imageVector = Icons.Outlined.Download,
+                            imageVector = Icons.Rounded.Download,
                             contentDescription = stringResource(R.string.action_save_downloads),
                             tint = accents.textAccent,
                         )
@@ -212,7 +212,7 @@ fun PdfViewerScreen(
                         },
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Share,
+                            imageVector = Icons.Rounded.Share,
                             contentDescription = stringResource(R.string.action_share_pdf),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
@@ -231,7 +231,7 @@ fun PdfViewerScreen(
                         },
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.OpenInNew,
+                            imageVector = Icons.Rounded.OpenInNew,
                             contentDescription = stringResource(R.string.action_open_external),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
@@ -259,7 +259,7 @@ fun PdfViewerScreen(
                         modifier = Modifier.padding(32.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Description,
+                            imageVector = Icons.Rounded.Description,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

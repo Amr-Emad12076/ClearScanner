@@ -22,7 +22,7 @@ class DocumentQuadTest {
     }
 
     @Test
-    fun areaAndValidation_acceptValidDocumentQuad() {
+    fun areaAndValidation_acceptValidOuterDocumentQuad() {
         val quad = DocumentQuad(
             topLeft = NormalizedPoint(0.15f, 0.10f),
             topRight = NormalizedPoint(0.85f, 0.12f),
@@ -31,18 +31,20 @@ class DocumentQuadTest {
         )
         assertTrue(DocumentQuad.isConvex(quad))
         assertTrue(DocumentQuad.area(quad) in 0.50f..0.65f)
+        assertTrue(DocumentQuad.boundingBoxArea(quad) > 0.55f)
         assertTrue(DocumentQuad.isValid(quad))
     }
 
     @Test
-    fun isValid_rejectsTinyQuadAndConcaveQuad() {
-        val tiny = DocumentQuad(
-            topLeft = NormalizedPoint(0.40f, 0.40f),
-            topRight = NormalizedPoint(0.50f, 0.40f),
-            bottomRight = NormalizedPoint(0.50f, 0.50f),
-            bottomLeft = NormalizedPoint(0.40f, 0.50f),
+    fun isValid_rejectsInnerTableUnder35PercentAndConcaveQuad() {
+        // 0.45 * 0.45 = 0.2025 (< 0.35 minimum crop threshold)
+        val innerTable = DocumentQuad(
+            topLeft = NormalizedPoint(0.25f, 0.25f),
+            topRight = NormalizedPoint(0.70f, 0.25f),
+            bottomRight = NormalizedPoint(0.70f, 0.70f),
+            bottomLeft = NormalizedPoint(0.25f, 0.70f),
         )
-        assertFalse(DocumentQuad.isValid(tiny))
+        assertFalse(DocumentQuad.isValid(innerTable))
 
         val concave = DocumentQuad(
             topLeft = NormalizedPoint(0.1f, 0.1f),
@@ -63,10 +65,8 @@ class DocumentQuadTest {
             bottomLeft = NormalizedPoint(0.1f, 0.9f),
         )
         val rotated90 = DocumentQuad.rotateClockwise(quad, 90)
-        // Original TL (0.1, 0.2) -> (0.8, 0.1) which becomes topRight
         assertEquals(0.8f, rotated90.topRight.x, 1e-4f)
         assertEquals(0.1f, rotated90.topRight.y, 1e-4f)
-        // Original BL (0.1, 0.9) -> (0.1, 0.1) which becomes topLeft
         assertEquals(0.1f, rotated90.topLeft.x, 1e-4f)
         assertEquals(0.1f, rotated90.topLeft.y, 1e-4f)
     }

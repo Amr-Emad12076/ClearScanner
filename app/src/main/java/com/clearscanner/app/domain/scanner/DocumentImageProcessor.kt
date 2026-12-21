@@ -3,7 +3,10 @@ package com.clearscanner.app.domain.scanner
 interface DocumentImageProcessor {
     fun isAvailable(): Boolean
 
-    suspend fun detectQuadFromFile(imagePath: String): DocumentQuad?
+    suspend fun detectQuadFromFile(
+        imagePath: String,
+        strictGalleryMode: Boolean = false,
+    ): DocumentQuad?
 
     /**
      * Warps perspective and applies rotation once into a cached intermediate JPEG
@@ -24,6 +27,7 @@ interface DocumentImageProcessor {
     suspend fun applyFilterToFile(
         warpedPath: String,
         filter: ScanFilter,
+        highContrast: Boolean = false,
         outputPath: String,
         jpegQuality: Int = 84,
     ): Pair<Int, Int>

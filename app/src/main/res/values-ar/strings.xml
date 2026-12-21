@@ -57,12 +57,13 @@
     <string name="review_title_dialog_heading">عنوان المستند</string>
     <string name="review_title_save">حفظ</string>
     <string name="review_page_indicator">%1$d / %2$d</string>
-    <string name="review_add_page">إضافة صفحة</string>
-    <string name="review_delete_page">حذف الصفحة</string>
+    <string name="review_tool_enhance">تحسين</string>
+    <string name="review_tool_corners">الزوايا</string>
+    <string name="review_tool_rotate">تدوير</string>
+    <string name="review_tool_add">إضافة</string>
+    <string name="review_tool_delete">حذف</string>
     <string name="review_save_pdf">حفظ PDF</string>
     <string name="review_creating_pdf">جارٍ إنشاء ملف PDF…</string>
-    <string name="review_rotate">تدوير</string>
-    <string name="review_adjust_corners">تعديل الزوايا</string>
     <string name="review_apply_all">تطبيق على الكل</string>
     <string name="review_discard_title">تجاهل المسح؟</string>
     <string name="review_discard_message">سيتم حذف الصفحات غير المحفوظة في هذه الجلسة.</string>

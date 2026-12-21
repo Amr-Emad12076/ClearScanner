@@ -1,5 +1,7 @@
 package com.clearscanner.app
 
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,14 +11,20 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
+import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.clearscanner.app.domain.model.ScannedDocument
@@ -43,18 +51,47 @@ private enum class AppRoute {
 
 class MainActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        val appLocales = AppCompatDelegate.getApplicationLocales()
+        val wrappedContext = if (appLocales.isEmpty) {
+            val currentLang = ConfigurationCompat.getLocales(newBase.resources.configuration)[0]?.language
+            if (currentLang != DEFAULT_LOCALE_TAG) {
+                val arLocale = Locale(DEFAULT_LOCALE_TAG)
+                val config = Configuration(newBase.resources.configuration).apply {
+                    setLocale(arLocale)
+                    setLayoutDirection(arLocale)
+                }
+                newBase.createConfigurationContext(config)
+            } else {
+                newBase
+            }
+        } else {
+            newBase
+        }
+        super.attachBaseContext(wrappedContext)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Guarded Arabic RTL default: never overrides Android 13+ user per-app language choices.
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        // Guarded Arabic RTL default applied AFTER super.onCreate so Android 13+ LocaleManager is ready.
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(DEFAULT_LOCALE_TAG))
         }
-        enableEdgeToEdge()
-        super.onCreate(savedInstanceState)
 
         val appContainer = (application as ClearScannerApplication).container
 
         setContent {
-            ClearScannerTheme {
+            val config = LocalConfiguration.current
+            val activeLang = ConfigurationCompat.getLocales(config)[0]?.language ?: DEFAULT_LOCALE_TAG
+            val layoutDirection = if (activeLang == DEFAULT_LOCALE_TAG || activeLang == "he" || activeLang == "fa" || activeLang == "ur") {
+                LayoutDirection.Rtl
+            } else {
+                LayoutDirection.Ltr
+            }
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                ClearScannerTheme {
                 val homeViewModel: HomeViewModel = viewModel(
                     factory = appContainer.homeViewModelFactory,
                 )
@@ -279,6 +316,7 @@ class MainActivity : AppCompatActivity() {
                             currentRoute = AppRoute.HOME
                         }
                     }
+                }
                 }
             }
         }

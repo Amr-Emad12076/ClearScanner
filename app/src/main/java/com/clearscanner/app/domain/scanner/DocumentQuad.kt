@@ -115,17 +115,30 @@ data class DocumentQuad(
             return true
         }
 
+        fun boundingBoxArea(quad: DocumentQuad): Float {
+            val pts = quad.asList()
+            val minX = pts.minOf { it.x }
+            val maxX = pts.maxOf { it.x }
+            val minY = pts.minOf { it.y }
+            val maxY = pts.maxOf { it.y }
+            return ((maxX - minX).coerceAtLeast(0f)) * ((maxY - minY).coerceAtLeast(0f))
+        }
+
         fun isValid(
             quad: DocumentQuad,
-            minArea: Float = 0.08f,
-            maxArea: Float = 0.96f,
+            minArea: Float = DocumentEnhancementMath.MIN_CROP_AREA_FRACTION,
+            maxArea: Float = 0.98f,
         ): Boolean {
             val pts = quad.asList()
             if (pts.any { !it.x.isFinite() || !it.y.isFinite() || it.x < -0.02f || it.x > 1.02f || it.y < -0.02f || it.y > 1.02f }) {
                 return false
             }
             val quadArea = area(quad)
-            return quadArea in minArea..maxArea && isConvex(quad) && hasReasonableAngles(quad)
+            val bboxArea = boundingBoxArea(quad)
+            return quadArea in minArea..maxArea &&
+                bboxArea >= DocumentEnhancementMath.MIN_CROP_BBOX_AREA_FRACTION &&
+                isConvex(quad) &&
+                hasReasonableAngles(quad)
         }
 
         /**
