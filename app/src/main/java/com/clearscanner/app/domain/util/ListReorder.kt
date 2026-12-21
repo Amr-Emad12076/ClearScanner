@@ -21,8 +21,7 @@ fun sanitizeExportFileName(title: String, fallbackBase: String = "ClearScanner")
     val cleaned = title
         .replace(illegalChars, "_")
         .replace(Regex("\\s+"), " ")
-        .trim()
-        .trimEnd('.')
+        .trim('_', '.', ' ')
 
     val base = if (cleaned.isEmpty()) fallbackBase else cleaned
     return if (base.lowercase().endsWith(".pdf")) base else "$base.pdf"
