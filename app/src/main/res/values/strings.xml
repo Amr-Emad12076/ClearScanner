@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ClearScanner</string>
+    <string name="action_scan_document">Scan Document</string>
+    <string name="default_document_title_prefix">Document</string>
+    <string name="empty_state_title">No documents yet</string>
+    <string name="empty_state_subtitle">Tap \"Scan Document\" to scan your first paper or import from gallery</string>
+    <string name="action_more_options">More options</string>
+    <string name="action_share_pdf">Share PDF</string>
+    <string name="action_delete">Delete</string>
+    <string name="share_pdf_chooser_title">Share PDF</string>
+    <string name="delete_dialog_title">Delete document?</string>
+    <string name="delete_dialog_message">Are you sure you want to permanently delete \"%1$s\"?</string>
+    <string name="delete_dialog_confirm">Delete</string>
+    <string name="delete_dialog_cancel">Cancel</string>
+    <string name="saving_scan_progress">Saving document…</string>
+    <string name="snackbar_document_deleted">Document deleted</string>
+    <string name="snackbar_no_pdf_viewer">No PDF viewer app is installed on this device</string>
+    <string name="snackbar_file_missing">Document file could not be found</string>
+    <string name="snackbar_save_failed">Could not save the scanned document</string>
+    <string name="snackbar_delete_failed">Could not delete the document</string>
+    <string name="snackbar_scanner_unavailable">Could not start the scanner. Make sure Google Play Services is available.</string>
+    <string name="thumbnail_content_description">Document cover preview</string>
+
+    <string name="unit_bytes">B</string>
+    <string name="unit_kb">KB</string>
+    <string name="unit_mb">MB</string>
+    <string name="unit_gb">GB</string>
+
+    <plurals name="page_count">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+</resources>

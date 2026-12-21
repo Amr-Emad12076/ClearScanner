@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ClearScanner</string>
+    <string name="action_scan_document">مسح مستند</string>
+    <string name="default_document_title_prefix">مستند</string>
+    <string name="empty_state_title">لا توجد مستندات بعد</string>
+    <string name="empty_state_subtitle">اضغط على \"مسح مستند\" لمسح أول ورقة أو الاستيراد من المعرض</string>
+    <string name="action_more_options">خيارات إضافية</string>
+    <string name="action_share_pdf">مشاركة PDF</string>
+    <string name="action_delete">حذف</string>
+    <string name="share_pdf_chooser_title">مشاركة ملف PDF</string>
+    <string name="delete_dialog_title">حذف المستند؟</string>
+    <string name="delete_dialog_message">هل أنت متأكد من حذف \"%1$s\" نهائياً؟</string>
+    <string name="delete_dialog_confirm">حذف</string>
+    <string name="delete_dialog_cancel">إلغاء</string>
+    <string name="saving_scan_progress">جارٍ حفظ المستند…</string>
+    <string name="snackbar_document_deleted">تم حذف المستند</string>
+    <string name="snackbar_no_pdf_viewer">لا يوجد تطبيق لعرض ملفات PDF مثبت على هذا الجهاز</string>
+    <string name="snackbar_file_missing">تعذر العثور على ملف المستند</string>
+    <string name="snackbar_save_failed">تعذر حفظ المستند الممسوح</string>
+    <string name="snackbar_delete_failed">تعذر حذف المستند</string>
+    <string name="snackbar_scanner_unavailable">تعذر تشغيل الماسح الضوئي. تأكد من توفر خدمات Google Play.</string>
+    <string name="thumbnail_content_description">معاينة الصفحة الأولى للمستند</string>
+
+    <string name="unit_bytes">ب</string>
+    <string name="unit_kb">ك.ب</string>
+    <string name="unit_mb">م.ب</string>
+    <string name="unit_gb">ج.ب</string>
+
+    <plurals name="page_count">
+        <item quantity="zero">0 صفحات</item>
+        <item quantity="one">صفحة واحدة</item>
+        <item quantity="two">صفحتان</item>
+        <item quantity="few">%d صفحات</item>
+        <item quantity="many">%d صفحة</item>
+        <item quantity="other">%d صفحة</item>
+    </plurals>
+</resources>
